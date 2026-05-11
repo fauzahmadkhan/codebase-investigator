@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
@@ -140,6 +140,12 @@ async def bootstrap_status() -> dict[str, object]:
         "has_xai_key": bool(settings.xai_api_key),
         "has_github_token": bool(settings.github_token),
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> Response:
+    # Return no-content to avoid noisy browser 404 requests.
+    return Response(status_code=204)
 
 
 @app.post("/api/chat", response_model=ChatResponse)

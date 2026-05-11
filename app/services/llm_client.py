@@ -77,8 +77,11 @@ class LLMClient:
         # but this app now uses only xAI Grok.
         if not self._client:
             raise ValueError("No configured xAI API key found. Set XAI_API_KEY.")
-        text = await self._call_xai(system_prompt=system_prompt, user_prompt=user_prompt, force_json=force_json)
-        return text, "xai"
+        try:
+            text = await self._call_xai(system_prompt=system_prompt, user_prompt=user_prompt, force_json=force_json)
+            return text, "xai"
+        except Exception as exc:  # noqa: BLE001
+            raise ValueError(self._friendly_xai_error(exc)) from exc
 
     @staticmethod
     def _build_answer_prompt(question: str, context: str, prior_claims_summary: str) -> str:
@@ -123,6 +126,24 @@ class LLMClient:
         chat.append(user(user_prompt))
         response = chat.sample()
         return response.content
+
+    @staticmethod
+    def _friendly_xai_error(error: Exception) -> str:
+        raw = str(error)
+        lowered = raw.lower()
+
+        if "permission_denied" in lowered and ("doesn't have any credits" in lowered or "does not have any credits" in lowered):
+            return (
+                "xAI team billing is not active for this API key. "
+                "Add credits/licenses in xAI console, then retry."
+            )
+        if "permission_denied" in lowered:
+            return "xAI API permission denied for this key/team. Verify key and team access in xAI console."
+        if "unauthenticated" in lowered or "invalid api key" in lowered:
+            return "Invalid xAI API key. Check XAI_API_KEY in your .env."
+        if "deadline exceeded" in lowered or "timed out" in lowered:
+            return "xAI request timed out. Retry in a moment."
+        return f"xAI request failed: {raw}"
 
     @staticmethod
     def _safe_json(text: str) -> dict[str, object]:
