@@ -17,6 +17,7 @@ xai-sdk = "*"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.6.0"
+pytest = "^8.3.2"
 
 [build-system]
 requires = ["poetry-core>=1.9.0"]

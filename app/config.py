@@ -1,5 +1,4 @@
 from functools import lru_cache
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +10,7 @@ class Settings(BaseSettings):
 
     xai_api_key: str | None = None
     xai_model: str = "grok-4.3"
+    mock_llm_mode: bool = False
     github_token: str | None = None
 
     max_index_files: int = 300

@@ -1,12 +1,10 @@
 from __future__ import annotations
-
-import re
-
 from app.schemas import Citation, CitationCheck, IndexedRepo
-
-CITATION_RE = re.compile(r"\[([^:\]]+?):(\d+)-(\d+)\]")
-DEFAULT_SNIPPET_PAYLOAD_CHARS = 7000
-SNIPPET_SEPARATOR = "\n---\n"
+from app.utils.constants import (
+    CITATION_RE,
+    DEFAULT_SNIPPET_PAYLOAD_CHARS,
+    SNIPPET_SEPARATOR,
+)
 
 
 def extract_citations(answer: str) -> list[Citation]:
@@ -57,6 +55,13 @@ def build_snippet_payload(
     return SNIPPET_SEPARATOR.join(entries)
 
 
+def find_uncited_claims(answer: str) -> list[str]:
+    claim_lines = _extract_claim_lines(answer)
+    if not claim_lines:
+        return []
+    return [line for line in claim_lines if not CITATION_RE.search(line)]
+
+
 def _is_valid_range(citation: Citation, line_count: int) -> bool:
     return 1 <= citation.start_line <= citation.end_line <= line_count
 
@@ -97,3 +102,12 @@ def _render_snippet_entry(check: CitationCheck) -> str:
         f"RANGE: {check.citation.start_line}-{check.citation.end_line}\n"
         f"{check.snippet}\n"
     )
+
+
+def _extract_claim_lines(answer: str) -> list[str]:
+    lines = [line.strip() for line in answer.splitlines() if line.strip()]
+    bullet_like = [line for line in lines if line.startswith("- ") or line.startswith("* ")]
+    if bullet_like:
+        return bullet_like
+    # Fallback: treat substantial non-heading lines as claim lines.
+    return [line for line in lines if len(line) >= 40 and not line.startswith("#")]

@@ -1,69 +1,16 @@
 from __future__ import annotations
-
 import base64
-import re
 from urllib.parse import urlparse
-
 import httpx
-
 from app.config import Settings
 from app.schemas import RepoFile
-
-GITHUB_API_BASE = "https://api.github.com"
-GITHUB_URL_RE = re.compile(r"^https://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$")
-SKIP_DIRS = {
-    ".git",
-    ".github",
-    ".venv",
-    "venv",
-    "node_modules",
-    "dist",
-    "build",
-    "__pycache__",
-    "vendor",
-    "target",
-}
-TEXT_EXTENSIONS = {
-    ".py",
-    ".md",
-    ".txt",
-    ".json",
-    ".yml",
-    ".yaml",
-    ".toml",
-    ".ini",
-    ".cfg",
-    ".js",
-    ".ts",
-    ".tsx",
-    ".jsx",
-    ".java",
-    ".go",
-    ".rs",
-    ".rb",
-    ".php",
-    ".c",
-    ".h",
-    ".cpp",
-    ".hpp",
-    ".cs",
-    ".swift",
-    ".kt",
-    ".sql",
-    ".html",
-    ".css",
-    ".xml",
-    ".sh",
-    ".dockerfile",
-}
-TEXT_FILENAMES = {
-    "readme",
-    "license",
-    "makefile",
-    "dockerfile",
-    ".gitignore",
-    ".env.example",
-}
+from app.utils.constants import (
+    GITHUB_API_BASE,
+    GITHUB_URL_RE,
+    SKIP_DIRS,
+    TEXT_EXTENSIONS,
+    TEXT_FILENAMES,
+)
 
 
 class GitHubFetcher:
@@ -94,9 +41,7 @@ class GitHubFetcher:
     ) -> str:
         repo_endpoint = f"{GITHUB_API_BASE}/repos/{owner}/{name}"
         response = await client.get(repo_endpoint, headers=headers)
-        if response.status_code == 404:
-            raise ValueError("Repository not found or is private.")
-        response.raise_for_status()
+        self._raise_for_github_status(response)
         payload = response.json()
         return payload.get("default_branch", "main")
 
@@ -172,7 +117,7 @@ class GitHubFetcher:
     ) -> list[dict]:
         contents_endpoint = f"{GITHUB_API_BASE}/repos/{owner}/{name}/contents/{path}"
         response = await client.get(contents_endpoint, headers=headers, params={"ref": branch})
-        response.raise_for_status()
+        self._raise_for_github_status(response)
         payload = response.json()
         return payload if isinstance(payload, list) else [payload]
 
@@ -184,7 +129,7 @@ class GitHubFetcher:
         item: dict,
     ) -> RepoFile | None:
         file_detail = await client.get(item["url"], headers=headers, params={"ref": branch})
-        file_detail.raise_for_status()
+        self._raise_for_github_status(file_detail)
         detail_payload = file_detail.json()
         content = self._decode_text_content(detail_payload.get("content"))
         if content is None or not content.strip():
@@ -203,6 +148,18 @@ class GitHubFetcher:
         if not encoded_content:
             return None
         return base64.b64decode(encoded_content).decode("utf-8", errors="ignore")
+
+    @staticmethod
+    def _raise_for_github_status(response: httpx.Response) -> None:
+        if response.status_code == 404:
+            raise ValueError("Repository or path not found, or it may be private.")
+        if response.status_code == 403:
+            remaining = response.headers.get("X-RateLimit-Remaining")
+            if remaining == "0":
+                raise ValueError("GitHub API rate limit exceeded. Set GITHUB_TOKEN or retry later.")
+            raise ValueError("GitHub API access forbidden. Verify token permissions if using GITHUB_TOKEN.")
+        if response.status_code >= 400:
+            raise ValueError(f"GitHub API request failed ({response.status_code}).")
 
     @staticmethod
     def _should_skip_dir(path: str) -> bool:

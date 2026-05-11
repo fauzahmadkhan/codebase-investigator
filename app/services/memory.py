@@ -1,14 +1,15 @@
 from __future__ import annotations
-
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from uuid import uuid4
 
-MAX_SUMMARY_CLAIMS = 8
-MAX_STORED_CLAIMS_PER_TURN = 5
-MAX_CITATIONS_PER_CLAIM = 3
-MAX_CONTRADICTION_SCAN_CLAIMS = 12
-FALLBACK_CLAIM_CHARS = 220
+from app.utils.constants import (
+    FALLBACK_CLAIM_CHARS,
+    MAX_CITATIONS_PER_CLAIM,
+    MAX_CONTRADICTION_SCAN_CLAIMS,
+    MAX_STORED_CLAIMS_PER_TURN,
+    MAX_SUMMARY_CLAIMS,
+)
 
 
 @dataclass

@@ -43,6 +43,17 @@ Required for LLM calls:
 Optional:
 - `GITHUB_TOKEN` (higher GitHub API rate limits)
 - `XAI_MODEL` (default: `grok-4.3`)
+- `MOCK_LLM_MODE` (`true`/`false`, default: `false`)
+
+### Running without xAI credits
+
+If you want to demo the full flow without paid model credits:
+
+- Set `MOCK_LLM_MODE=true` in `.env`
+- Start the app normally
+
+In this mode, answer and audit are deterministic mock outputs so reviewers can still validate request flow, citations, memory, and response contract.
+Mock citations intentionally prefer `README.md` when present to keep demo outputs easy to interpret.
 
 ## API
 
@@ -58,7 +69,34 @@ Request:
 }
 ```
 
-Response includes:
+All `/api/*` endpoints use a consistent envelope:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Success.",
+  "data": {},
+  "error": null
+}
+```
+
+For errors:
+
+```json
+{
+  "success": false,
+  "statusCode": 400,
+  "message": "Request failed.",
+  "data": null,
+  "error": {
+    "code": "http_error",
+    "message": "Human-readable error message"
+  }
+}
+```
+
+`/api/chat` success `data` includes:
 - `answer`
 - `citations`
 - `audit` (trust level, warnings, contradiction flags, citation check results)

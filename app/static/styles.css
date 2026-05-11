@@ -1,0 +1,99 @@
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  margin: 0;
+  background: #0f172a;
+  color: #dbe4f0;
+}
+main {
+  max-width: 1080px;
+  margin: 24px auto;
+  padding: 20px;
+}
+h1 {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+}
+.panel {
+  background: #111c30;
+  border: 1px solid #2a3850;
+  border-radius: 10px;
+  padding: 16px;
+}
+.controls {
+  display: grid;
+  gap: 10px;
+}
+input,
+textarea,
+button {
+  font: inherit;
+  border-radius: 8px;
+  border: 1px solid #344867;
+  background: #0b1425;
+  color: #e5ecf5;
+  padding: 10px 12px;
+}
+textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+button {
+  cursor: pointer;
+  background: #1d4ed8;
+  border: none;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.status {
+  margin-top: 8px;
+  color: #9fb0c7;
+  font-size: 0.95rem;
+}
+#history {
+  margin-top: 16px;
+  display: grid;
+  gap: 12px;
+}
+.turn {
+  border: 1px solid #2a3850;
+  border-radius: 10px;
+  background: #121d31;
+  padding: 14px;
+}
+.turn h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: #b7c7dd;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.col {
+  background: #0d1728;
+  border: 1px solid #26354d;
+  border-radius: 8px;
+  padding: 10px;
+  overflow: auto;
+}
+.answer {
+  white-space: pre-wrap;
+  line-height: 1.42;
+}
+.audit {
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88rem;
+}
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

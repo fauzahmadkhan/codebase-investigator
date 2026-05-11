@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -52,3 +54,16 @@ class IndexedRepo(BaseModel):
     name: str
     branch: str
     files: dict[str, RepoFile]
+
+
+class ApiError(BaseModel):
+    code: str
+    message: str
+
+
+class ApiEnvelope(BaseModel):
+    success: bool
+    statusCode: int
+    message: str
+    data: Any | None = None
+    error: ApiError | None = None
