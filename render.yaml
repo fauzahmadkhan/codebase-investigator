@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: codebase-investigator
+    env: python
+    buildCommand: pip install poetry && poetry install --no-interaction --no-ansi
+    startCommand: poetry run uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    autoDeploy: true

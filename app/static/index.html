@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Codebase Investigator</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        background: #0f172a;
+        color: #dbe4f0;
+      }
+      main {
+        max-width: 1080px;
+        margin: 24px auto;
+        padding: 20px;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 1.5rem;
+      }
+      .panel {
+        background: #111c30;
+        border: 1px solid #2a3850;
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .controls {
+        display: grid;
+        gap: 10px;
+      }
+      input,
+      textarea,
+      button {
+        font: inherit;
+        border-radius: 8px;
+        border: 1px solid #344867;
+        background: #0b1425;
+        color: #e5ecf5;
+        padding: 10px 12px;
+      }
+      textarea {
+        min-height: 84px;
+        resize: vertical;
+      }
+      button {
+        cursor: pointer;
+        background: #1d4ed8;
+        border: none;
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      .status {
+        margin-top: 8px;
+        color: #9fb0c7;
+        font-size: 0.95rem;
+      }
+      #history {
+        margin-top: 16px;
+        display: grid;
+        gap: 12px;
+      }
+      .turn {
+        border: 1px solid #2a3850;
+        border-radius: 10px;
+        background: #121d31;
+        padding: 14px;
+      }
+      .turn h3 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+        color: #b7c7dd;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .col {
+        background: #0d1728;
+        border: 1px solid #26354d;
+        border-radius: 8px;
+        padding: 10px;
+        overflow: auto;
+      }
+      .answer {
+        white-space: pre-wrap;
+        line-height: 1.42;
+      }
+      .audit {
+        font-size: 0.95rem;
+        line-height: 1.45;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.88rem;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Codebase Investigator</h1>
+      <div class="panel controls">
+        <input id="repoUrl" type="url" placeholder="https://github.com/owner/repo" />
+        <textarea id="question" placeholder="Ask about the codebase..."></textarea>
+        <button id="askBtn" type="button">Investigate</button>
+        <div class="status" id="status">Ready.</div>
+      </div>
+      <div id="history"></div>
+    </main>
+    <script>
+      const state = { sessionId: null };
+
+      function setStatus(text) {
+        document.getElementById("status").textContent = text;
+      }
+
+      function escapeHtml(text) {
+        return text
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      }
+
+      function renderAudit(audit) {
+        const checks = (audit.citation_checks || [])
+          .slice(0, 8)
+          .map((check) => {
+            const c = check.citation;
+            const ok = check.exists && check.valid_range ? "ok" : "bad";
+            const note = check.note ? ` - ${escapeHtml(check.note)}` : "";
+            return `<li>[${ok}] <code>${escapeHtml(c.path)}:${c.start_line}-${c.end_line}</code>${note}</li>`;
+          })
+          .join("");
+
+        const warnings = (audit.warnings || []).map((w) => `<li>${escapeHtml(w)}</li>`).join("");
+        const contradictions = (audit.contradiction_flags || [])
+          .map((c) => `<li>${escapeHtml(c)}</li>`)
+          .join("");
+
+        return `
+          <div><strong>Trust:</strong> ${escapeHtml(audit.trust_level || "unknown")}</div>
+          <div><strong>Summary:</strong> ${escapeHtml(audit.summary || "")}</div>
+          <div><strong>Auditor Model:</strong> ${escapeHtml(audit.model_used || "none")}</div>
+          <div><strong>Citation Checks:</strong><ul>${checks || "<li>None</li>"}</ul></div>
+          <div><strong>Warnings:</strong><ul>${warnings || "<li>None</li>"}</ul></div>
+          <div><strong>Contradictions:</strong><ul>${contradictions || "<li>None</li>"}</ul></div>
+        `;
+      }
+
+      function addTurn(question, payload) {
+        const history = document.getElementById("history");
+        const node = document.createElement("div");
+        node.className = "turn";
+        node.innerHTML = `
+          <h3>Q: ${escapeHtml(question)}</h3>
+          <div class="grid">
+            <div class="col">
+              <h4>Answer</h4>
+              <div class="answer">${escapeHtml(payload.answer || "")}</div>
+            </div>
+            <div class="col audit">
+              <h4>Audit</h4>
+              ${renderAudit(payload.audit || {})}
+            </div>
+          </div>
+        `;
+        history.prepend(node);
+      }
+
+      async function submitQuestion() {
+        const askBtn = document.getElementById("askBtn");
+        const repoUrl = document.getElementById("repoUrl").value.trim();
+        const question = document.getElementById("question").value.trim();
+
+        if (!repoUrl || !question) {
+          setStatus("Enter both repo URL and question.");
+          return;
+        }
+
+        askBtn.disabled = true;
+        setStatus("Investigating...");
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              repo_url: repoUrl,
+              question,
+              session_id: state.sessionId,
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.detail || "Request failed.");
+          }
+          state.sessionId = data.session_id;
+          addTurn(question, data);
+          setStatus(`Done. Indexed files: ${data.indexed_files}. Session: ${state.sessionId}`);
+          document.getElementById("question").value = "";
+        } catch (error) {
+          setStatus(`Failed: ${error.message || error}`);
+        } finally {
+          askBtn.disabled = false;
+        }
+      }
+
+      document.getElementById("askBtn").addEventListener("click", submitQuestion);
+    </script>
+  </body>
+</html>
