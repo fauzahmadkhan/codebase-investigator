@@ -70,6 +70,14 @@ Simple healthcheck.
 ### `GET /api/bootstrap`
 Shows config status (key presence booleans, provider selection).
 
+## OpenAPI docs
+
+FastAPI auto-generates API documentation:
+
+- `/docs` for Swagger UI
+- `/redoc` for ReDoc
+- `/openapi.json` for the raw OpenAPI schema
+
 ## Deployment
 
 ### Railway
